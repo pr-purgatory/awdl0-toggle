@@ -1,0 +1,46 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Build app
+        run: make build-only
+
+      - name: Code sign (ad-hoc)
+        run: |
+          codesign --force --deep --sign - build/AWDLToggle.app
+
+      - name: Verify signature
+        run: codesign --verify --verbose=2 build/AWDLToggle.app
+
+      - name: Create zip artifact
+        run: |
+          cd build
+          zip -r -y AWDLToggle.zip AWDLToggle.app
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AWDLToggle
+          path: build/AWDLToggle.zip
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/AWDLToggle.zip
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

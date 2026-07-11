@@ -21,7 +21,7 @@ SWIFT_FLAGS = \
 	-framework ServiceManagement \
 	-framework Foundation
 
-.PHONY: all clean run install
+.PHONY: all clean run install build-only
 
 all: $(APP_DIR)
 
@@ -54,6 +54,9 @@ install: sign
 	rm -rf /Applications/$(APP_NAME).app
 	cp -R $(APP_DIR) /Applications/
 	@echo "Installed to /Applications/$(APP_NAME).app"
+
+# Build only (no sign, no install — for CI)
+build-only: $(APP_DIR)
 
 # Clean build artifacts
 clean:
