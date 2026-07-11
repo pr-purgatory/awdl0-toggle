@@ -102,7 +102,7 @@ jobs:
           xcrun notarytool submit build/AWDLToggle.zip \
             --key-id "$NOTARY_KEY_ID" \
             --issuer "$NOTARY_ISSUER_ID" \
-            --key-path "$HOME/private_keys/AuthKey_${NOTARY_KEY_ID}.p8" \
+            --key "$HOME/private_keys/AuthKey_${NOTARY_KEY_ID}.p8" \
             --wait
 
       - name: Staple notarization ticket
