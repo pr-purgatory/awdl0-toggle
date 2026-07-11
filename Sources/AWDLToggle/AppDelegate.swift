@@ -129,54 +129,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateIcon() {
         if let button = statusItem.button {
-            button.image = makeIcon(isOn: currentMode == .on)
-            button.image?.isTemplate = true  // Matches menubar appearance (black in light, white in dark)
+            let symbolName = currentMode == .on
+                ? "antenna.radiowaves.left.and.right"
+                : "antenna.radiowaves.left.and.right.slash"
+            let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+            let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "AWDL Toggle")
+                ?? NSImage(systemSymbolName: "antenna.radiowaves.left.and.right", accessibilityDescription: "AWDL Toggle")
+            button.image = image?.withSymbolConfiguration(config)
+            button.image?.isTemplate = true
         }
-    }
-
-    private func makeIcon(isOn: Bool) -> NSImage {
-        let size = NSSize(width: 18, height: 18)
-        let image = NSImage(size: size)
-        image.lockFocus()
-
-        let path = NSBezierPath()
-        path.lineWidth = 2
-        path.lineCapStyle = .round
-        path.lineJoinStyle = .round
-        NSColor.black.setStroke()
-
-        if isOn {
-            // Filled circle with white checkmark (template renders as standard menubar color)
-            let circle = NSBezierPath(ovalIn: NSRect(x: 2, y: 2, width: 14, height: 14))
-            NSColor.black.setFill()
-            circle.fill()
-
-            // Checkmark in "white" — since template, it'll be the inverse color
-            let check = NSBezierPath()
-            check.lineWidth = 2
-            check.lineCapStyle = .round
-            NSColor.white.setStroke()
-            check.move(to: NSPoint(x: 5, y: 9))
-            check.line(to: NSPoint(x: 8, y: 6))
-            check.line(to: NSPoint(x: 13, y: 11))
-            check.stroke()
-        } else {
-            // Circle outline with X (hollow = off state)
-            let circle = NSBezierPath(ovalIn: NSRect(x: 2, y: 2, width: 14, height: 14))
-            circle.lineWidth = 2
-            NSColor.black.setStroke()
-            circle.stroke()
-
-            // X inside
-            path.move(to: NSPoint(x: 6, y: 6))
-            path.line(to: NSPoint(x: 12, y: 12))
-            path.move(to: NSPoint(x: 12, y: 6))
-            path.line(to: NSPoint(x: 6, y: 12))
-            path.stroke()
-        }
-
-        image.unlockFocus()
-        return image
     }
 
     // MARK: - Launch at Login
