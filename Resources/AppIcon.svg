@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Squircle clip path (macOS-style rounded square) -->
+    <clipPath id="squircle">
+      <path d="M 512 0
+        C 776 0, 846 0, 921 39
+        C 985 71, 985 39, 985 103
+        C 1024 178, 1024 248, 1024 512
+        C 1024 776, 1024 846, 985 921
+        C 953 985, 985 985, 921 985
+        C 846 1024, 776 1024, 512 1024
+        C 248 1024, 178 1024, 103 985
+        C 39 953, 39 985, 103 985
+        C 39 846, 0 776, 0 512
+        C 0 248, 0 178, 39 103
+        C 71 39, 39 39, 103 39
+        C 178 0, 248 0, 512 0 Z"/>
+    </clipPath>
+    <!-- Background gradient -->
+    <linearGradient id="bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a3a5c"/>
+      <stop offset="100%" style="stop-color:#0a1620"/>
+    </linearGradient>
+    <!-- Antenna gradient -->
+    <linearGradient id="antennaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#5ec5f5"/>
+      <stop offset="100%" style="stop-color:#2a8fd4"/>
+    </linearGradient>
+    <!-- Wave glow -->
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background squircle -->
+  <rect width="1024" height="1024" fill="url(#bg)" clip-path="url(#squircle)"/>
+
+  <!-- Subtle top highlight -->
+  <rect width="1024" height="512" fill="white" opacity="0.03" clip-path="url(#squircle)"/>
+
+  <!-- Radio waves (left side) -->
+  <g transform="translate(340, 512)" filter="url(#glow)" stroke="url(#antennaGrad)" fill="none" stroke-linecap="round">
+    <!-- Inner wave -->
+    <path d="M -60 -40 Q -120 -80, -60 -120" stroke-width="20" opacity="0.5"/>
+    <path d="M -60 40 Q -120 80, -60 120" stroke-width="20" opacity="0.5"/>
+
+    <!-- Middle wave -->
+    <path d="M -40 -70 Q -150 -140, -40 -210" stroke-width="18" opacity="0.35"/>
+    <path d="M -40 70 Q -150 140, -40 210" stroke-width="18" opacity="0.35"/>
+
+    <!-- Outer wave -->
+    <path d="M -20 -100 Q -180 -200, -20 -300" stroke-width="16" opacity="0.2"/>
+    <path d="M -20 100 Q -180 200, -20 300" stroke-width="16" opacity="0.2"/>
+  </g>
+
+  <!-- Antenna mast -->
+  <g transform="translate(340, 512)">
+    <rect x="-8" y="-200" width="16" height="400" rx="8" fill="url(#antennaGrad)"/>
+    <!-- Antenna base dot -->
+    <circle cx="0" cy="200" r="20" fill="#2a8fd4"/>
+  </g>
+
+  <!-- Toggle switch (right side) -->
+  <g transform="translate(640, 512)">
+    <!-- Track (off state - red) -->
+    <rect x="-100" y="-40" width="200" height="80" rx="40" fill="#2a2a2a" stroke="#3a3a3a" stroke-width="3"/>
+    <!-- Track inner shadow -->
+    <rect x="-95" y="-35" width="190" height="70" rx="35" fill="#1a1a1a"/>
+    <!-- Knob on the left (off position) -->
+    <circle cx="-55" cy="0" r="32" fill="#e74c3c"/>
+    <!-- Knob highlight -->
+    <circle cx="-55" cy="0" r="28" fill="#e74c3c"/>
+    <ellipse cx="-65" cy="-10" rx="12" ry="8" fill="white" opacity="0.15"/>
+  </g>
+
+  <!-- "OFF" indicator -->
+  <g transform="translate(640, 600)" opacity="0.4">
+    <text x="0" y="0" text-anchor="middle" fill="white" font-family="SF Pro Display, Helvetica Neue, sans-serif" font-size="28" font-weight="600" letter-spacing="3">OFF</text>
+  </g>
+</svg>

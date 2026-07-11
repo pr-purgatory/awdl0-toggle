@@ -36,6 +36,7 @@ $(APP_DIR): $(MACOS_DIR)/$(APP_NAME)
 	@echo "Building app bundle..."
 	@mkdir -p $(RESOURCES_DIR)
 	cp $(RESOURCE_DIR)/Info.plist $(CONTENTS_DIR)/Info.plist
+	cp $(RESOURCE_DIR)/AppIcon.icns $(RESOURCES_DIR)/AppIcon.icns
 
 # Ad-hoc code sign the app
 sign: $(APP_DIR)
