@@ -62,12 +62,11 @@ jobs:
           # Add the temporary keychain to the search list
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
 
-          # Extract the certificate name for signing
-          CERT_NAME=$(security find-certificate -c "Developer ID Application" -p -k "$KEYCHAIN" | \
-            openssl x509 -noout -subject 2>/dev/null | \
-            sed -n 's/.*CN=\([^/]*\).*/\1/p')
+          # Extract the full signing identity (includes team ID)
+          CERT_NAME=$(security find-identity -v -p codesigning "$KEYCHAIN" | grep "Developer ID Application" | head -1 | sed 's/.*"\(.*\)".*/\1/')
           echo "CERT_NAME=$CERT_NAME" >> $GITHUB_ENV
           echo "KEYCHAIN=$KEYCHAIN" >> $GITHUB_ENV
+          echo "Found signing identity: $CERT_NAME"
 
           # Clean up the cert file
           rm /tmp/cert.p12
