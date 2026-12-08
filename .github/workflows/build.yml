@@ -40,6 +40,16 @@ jobs:
       - name: Build app
         run: make build-only
 
+      - name: Set app version in Info.plist
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          SHORT_VERSION="${VERSION#v}"
+          PLIST="build/AWDLToggle.app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $SHORT_VERSION" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $SHORT_VERSION" "$PLIST"
+          echo "Info.plist version set to $SHORT_VERSION"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST"
+
       - name: Import Developer ID certificate
         env:
           DEVID_CERT_P12_BASE64: ${{ secrets.DEVID_CERT_P12_BASE64 }}

@@ -10,12 +10,16 @@ AWDL powers AirDrop, AirPlay, and Continuity features. Your Mac has one Wi-Fi ra
 
 ## Requirements
 
-- macOS 13.0 or later
-- Xcode Command Line Tools (or full Xcode)
+- macOS 13.0 or later, Apple silicon (the build targets arm64)
+- Xcode Command Line Tools, only if you build from source
 
 ## Setup
 
-### 1. Build the app
+### 1. Install the app
+
+**Download (recommended):** grab `AWDLToggle.zip` from the [latest release](https://github.com/pr-purgatory/awdl0-toggle/releases/latest), unzip it, and move `AWDLToggle.app` to `/Applications`. Release builds are signed with a Developer ID certificate and notarized by Apple, so Gatekeeper opens them without any warnings.
+
+**Or build from source:**
 
 ```bash
 cd awdl0-toggle
@@ -32,10 +36,10 @@ The app needs root privileges to run `ifconfig awdl0 down/up`. Instead of prompt
 sudo visudo -f /etc/sudoers.d/awdl-toggle
 ```
 
-Paste this line, replacing `chriscowan` with your actual username:
+Paste this line, replacing `yourusername` with your macOS short username (run `whoami` if you're not sure):
 
 ```
-chriscowan ALL=(root) NOPASSWD: /sbin/ifconfig awdl0 down, /sbin/ifconfig awdl0 up
+yourusername ALL=(root) NOPASSWD: /sbin/ifconfig awdl0 down, /sbin/ifconfig awdl0 up
 ```
 
 Save and exit (in nano: `Ctrl+O`, `Enter`, `Ctrl+X`).
@@ -46,24 +50,42 @@ Save and exit (in nano: `Ctrl+O`, `Enter`, `Ctrl+X`).
 open /Applications/AWDLToggle.app
 ```
 
-A menu bar icon appears:
-- 🟢 Green checkmark = AWDL is on (AirDrop/AirPlay work)
-- 🔴 Red X = AWDL is off (AirDrop/AirPlay disabled, no latency spikes)
+An antenna icon appears in the menu bar:
+- Antenna with radio waves (`antenna.radiowaves.left.and.right`) = AWDL is on (AirDrop/AirPlay work)
+- Antenna with a slash through it = AWDL is off (AirDrop/AirPlay disabled, no latency spikes)
 
-Click the icon to toggle between modes, enable Launch at Login, or quit.
+Click the icon to:
+- **Turn AWDL Off / On** manually
+- **Auto-Off When → Moonlight Running**: automatically turn AWDL off while [Moonlight](https://moonlight-stream.org) is running and back on when it quits (see below)
+- See the live status of `awdl0`, the watchdog, and auto-off
+- Enable **Launch at Login**, or **Quit**
+
+### Auto-off while Moonlight is running
+
+If you game-stream with Moonlight, enable **Auto-Off When → Moonlight Running**. The app checks every 2 seconds whether `/Applications/Moonlight.app` is running:
+
+- When Moonlight starts, AWDL is turned off and the watchdog keeps it down.
+- When Moonlight quits, AWDL is turned back on, unless you turned it off yourself (a manual toggle overrides auto-off).
+
+Setting auto-off back to **Off** stops the monitor and restores AWDL if auto-off had turned it off.
 
 ## How It Works
 
 1. **Toggle Off**: Runs `sudo ifconfig awdl0 down` and starts an `AF_ROUTE` socket monitor
 2. **Watchdog**: The monitor watches for `RTM_IFINFO` messages from the kernel. The instant macOS re-enables `awdl0` (IFF_UP flag set), it immediately runs `ifconfig awdl0 down` again
 3. **Toggle On**: Stops the watchdog and runs `sudo ifconfig awdl0 up`
-4. **Quit**: Restores `awdl0` to up before exiting
+4. **Auto-off**: When enabled, a lightweight 2-second poll checks whether Moonlight is running and toggles AWDL off/on to match
+5. **Quit**: Restores `awdl0` to up before exiting
 
 ## Technical Details
 
 - **AF_ROUTE monitoring**: Event-driven, not polling. The kernel notifies the app instantly when any interface changes state. This is the same approach used by [awdlkiller](https://github.com/jamestut/awdlkiller) and [AWDLControl](https://github.com/james-howard/AWDLControl).
 - **sudoers rule**: Scopes `NOPASSWD` to exactly two commands: `ifconfig awdl0 down` and `ifconfig awdl0 up`. Nothing else.
 - **No privileged helper**: Unlike AWDLControl (which installs a LaunchDaemon), this app uses a sudoers rule for simplicity. The tradeoff is that it won't work if the sudoers file is lost, but it's much simpler to install and uninstall.
+
+## Releases
+
+Every push to `main` runs the GitHub Actions workflow in `.github/workflows/build.yml`. It bumps the patch version from the latest `v*` tag (or uses the tag itself when a tag is pushed), writes that version into the app's `Info.plist`, signs the app with a Developer ID certificate, notarizes and staples it, and publishes `AWDLToggle.zip` as a GitHub Release.
 
 ## Uninstall
 
