@@ -16,6 +16,13 @@ enum AutoOffMode: String {
     case moonlight = "Moonlight"
 }
 
+// MARK: - Persisted Settings
+
+private enum DefaultsKey {
+    static let awdlState = "awdlState"        // AWDLState.rawValue, last state the user picked
+    static let autoOffMode = "autoOffMode"    // AutoOffMode.rawValue
+}
+
 // MARK: - AppDelegate
 
 class AppDelegate: NSObject, NSApplicationDelegate {
@@ -30,21 +37,51 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private let autoOffQueue = DispatchQueue(label: "com.awdl.autooff", qos: .utility)
     private let moonlightPath = "/Applications/Moonlight.app"
     private var manualOverride: Bool = false  // True if user manually toggled while auto-off was active
+    private let defaults = UserDefaults.standard
+    private var stateChangeCount = 0  // Bumped on every on/off change, to drop stale launch reads
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Create status bar item
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
-        // Create the route monitor
+        // Create the route monitor; it reads awdl0 state and runs ifconfig off the main thread
         monitor = AWDLRouteMonitor.shared
-
-        // Check initial awdl0 state
-        if monitor.awdl0IsCurrentlyUp() {
-            currentMode = .on
+        monitor.onStateChange = { [weak self] in
+            guard let self = self else { return }
+            // We're not holding awdl0 down, so if macOS brings it up, reflect that in the icon
+            if self.currentMode == .off && !self.monitor.isSuppressing && self.monitor.isUp {
+                self.currentMode = .on
+                self.updateIcon()
+            }
+            self.updateMenu()
         }
 
-        updateIcon()
-        updateMenu()
+        let savedState = defaults.string(forKey: DefaultsKey.awdlState).flatMap(AWDLState.init(rawValue:))
+        let savedAutoOff = defaults.string(forKey: DefaultsKey.autoOffMode).flatMap(AutoOffMode.init(rawValue:)) ?? .off
+
+        if savedState == .off {
+            // User last chose Off: re-apply it (starts the watchdog and brings awdl0 down)
+            setAWDLOff()
+        } else {
+            // No saved choice to enforce: show whatever awdl0 is actually doing
+            updateIcon()
+            updateMenu()
+            let changeCountAtLaunch = stateChangeCount
+            monitor.refreshState { [weak self] isUp in
+                guard let self = self else { return }
+                // Only adopt the live state if nothing (user or auto-off) changed it meanwhile
+                guard self.stateChangeCount == changeCountAtLaunch else { return }
+                self.currentMode = isUp ? .on : .off
+                self.updateIcon()
+                self.updateMenu()
+            }
+        }
+
+        if savedAutoOff == .moonlight {
+            setAutoOffMode(.moonlight)
+        }
+        // A saved manual Off shouldn't be undone by auto-off just because Moonlight isn't running
+        manualOverride = (savedState == .off)
     }
 
     // MARK: - Toggle Action
@@ -56,9 +93,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             setAWDLOn()
         }
+        // Persist only the user's own choice, not changes made by auto-off
+        defaults.set(currentMode.rawValue, forKey: DefaultsKey.awdlState)
     }
 
     private func setAWDLOn() {
+        stateChangeCount += 1
         currentMode = .on
         monitor.stopSuppressing()
         monitor.bringAWDLUp()
@@ -67,6 +107,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setAWDLOff() {
+        stateChangeCount += 1
         currentMode = .off
         monitor.startSuppressing()
         monitor.bringAWDLDown()
@@ -76,13 +117,23 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Auto-Off Menu Actions
 
-    @objc func cycleAutoOffMode() {
-        switch autoOffMode {
-        case .off:
-            autoOffMode = .moonlight
-            startAutoOffMonitor()
+    @objc func selectAutoOffOff() {
+        setAutoOffMode(.off)
+    }
+
+    @objc func selectAutoOffMoonlight() {
+        setAutoOffMode(.moonlight)
+    }
+
+    /// Picking the option that's already selected is a no-op (it used to flip the mode).
+    private func setAutoOffMode(_ mode: AutoOffMode) {
+        defaults.set(mode.rawValue, forKey: DefaultsKey.autoOffMode)
+        guard mode != autoOffMode else { return }
+        autoOffMode = mode
+        switch mode {
         case .moonlight:
-            autoOffMode = .off
+            startAutoOffMonitor()
+        case .off:
             stopAutoOffMonitor()
         }
         // Clear manual override when changing auto-off mode
@@ -100,18 +151,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func quit() {
-        stopAutoOffMonitor()
-        monitor.stopSuppressing()
-        monitor.bringAWDLUp()
+        // Cleanup (restoring awdl0) happens in applicationWillTerminate
         NSApplication.shared.terminate(self)
     }
 
     // MARK: - Auto-Off Monitor
 
     private func startAutoOffMonitor() {
+        autoOffTimer?.cancel()
         NSLog("[AWDL] Auto-off monitor started (Moonlight)")
-        // Check immediately
-        checkAutoOff()
+        // Check immediately (off the main thread, like the timer)
+        autoOffQueue.async { [weak self] in
+            self?.checkAutoOff()
+        }
         // Then poll every 2 seconds
         let timer = DispatchSource.makeTimerSource(queue: autoOffQueue)
         timer.schedule(deadline: .now() + 2, repeating: 2)
@@ -191,7 +243,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let autoOffMenu = NSMenu()
         let offItem = NSMenuItem(
             title: "Off",
-            action: #selector(cycleAutoOffMode),
+            action: #selector(selectAutoOffOff),
             keyEquivalent: ""
         )
         offItem.target = self
@@ -200,7 +252,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         let moonlightItem = NSMenuItem(
             title: "Moonlight Running",
-            action: #selector(cycleAutoOffMode),
+            action: #selector(selectAutoOffMoonlight),
             keyEquivalent: ""
         )
         moonlightItem.target = self
@@ -214,7 +266,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Status
         let statusMenuItem = NSMenuItem(
-            title: monitor.awdl0IsCurrentlyUp() ? "awdl0: active" : "awdl0: inactive",
+            title: monitor.isUp ? "awdl0: active" : "awdl0: inactive",
             action: nil,
             keyEquivalent: ""
         )
@@ -223,7 +275,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         if currentMode == .off && monitor.isSuppressing {
             let suppressingItem = NSMenuItem(
-                title: "watchdog: active",
+                title: monitor.isWatching ? "watchdog: active" : "watchdog: waiting for awdl0",
                 action: nil,
                 keyEquivalent: ""
             )
@@ -313,8 +365,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        stopAutoOffMonitor()
+        autoOffTimer?.cancel()
+        autoOffTimer = nil
         monitor.stopSuppressing()
-        monitor.bringAWDLUp()
+        // Wait for ifconfig to finish, otherwise the process exits before awdl0 comes back up
+        monitor.bringAWDLUp(wait: true)
     }
 }
